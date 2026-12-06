@@ -160,7 +160,8 @@ jobs:
           git clone --quiet --depth=1 --recurse https://github.com/PoomSmart/FLEXing
           git clone --quiet --depth=1 https://github.com/Tonwalter888/YouNerdStats
           git clone --quiet --depth=1 https://github.com/Tonwalter888/FLEXHelperForYT
-
+          git clone https://github.com/PoomSmart/YTVideoErrorAlert --quiet --depth=1
+        
       - name: Build Things
         run: |
           cd YouMod
@@ -191,6 +192,9 @@ jobs:
           cd ../FLEXHelperForYT
           make clean package DEBUG=0 FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
           mv packages/*.deb ${{ github.workspace }}/fhyt.deb
+          cd ../YTVideoErrorAlert
+          make clean package DEBUG=0 FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
+          mv packages/*.deb ${{ github.workspace }}/ytverr.deb
           
       - name: Inject Tweaks Into IPA
         run: cyan -i youtube.ipa -o WaterFLEX_${{ env.YT_VERSION }}_v${{ env.YOUMOD_VERSION }}.ipa -uwef *.deb -n "${{ inputs.display_name }}" -b ${{ inputs.bundle_id }}
