@@ -4,7 +4,7 @@ on:
     inputs:
       ipa_url:
         description: "IPA URL for newer iOS"
-        default: "https://decrypt.whoeevee.com/packages/gh5f5dpn/com.google.ios.youtube-21.47.6.ipa"
+        default: "https://decrypt.whoeevee.com/packages/raph1kij/com.google.ios.youtube-21.49.5.ipa"
         required: true
         type: string
 
