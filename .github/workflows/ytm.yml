@@ -26,7 +26,7 @@ jobs:
     steps:
       - name: Checkout
         run: |
-            wget  https://github.com/Tonwalter888/Tonwalter888.github.io/blob/main/FLEXingD.zip
+            wget  https://github.com/Tonwalter888/Tonwalter888.github.io/raw/refs/heads/main/FLEXingD.zip
             unzip -q FLEXingD.zip -d FLEX
 
       - name: Setup theos
