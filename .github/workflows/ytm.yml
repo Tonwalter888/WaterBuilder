@@ -1,115 +1,75 @@
-name: YTM
+name: Build FLEXingD
+
 on:
+  push:
+    branches: [main]
+    tags: ['*']
+  pull_request:
   workflow_dispatch:
     inputs:
-      sdk_version:
-        description: "iOS SDK Version"
-        type: choice
-        options:
-          - 16.5
-          - 17.5
-          - 18.6
-        required: true
-        default: 18.6
+      sdk:
+        description: 'iOS SDK version from xybp888/iOS-SDKs (e.g. 26.5)'
+        required: false
+        default: '27.3'
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-  
+env:
+  # fleXD is an iOS 26 redesign: build against a 26.x SDK by default.
+  SDK_VERSION: ${{ github.event.inputs.sdk || '26.5' }}
+  THEOS: ${{ github.workspace }}/theos
+
 jobs:
   build:
-    name: YTM
-    runs-on: macos-latest
+    # Latest image: its clang handles the modern SDK headers best.
+    runs-on: xcode-27
     permissions:
       contents: write
-    # Force Node.js 24 (Temporary fix for the Github Releases Node.js 20 warnings)
-    # https://archive.org/download/com.google.ios.youtube-20.21.6-Decrypted/com.google.ios.youtube-20.21.6-Decrypted.ipa
-    # git clone --quiet https://github.com/PoomSmart/IAmYouTube.git
-    # git clone --quiet https://github.com/PoomSmart/YouTube-X.git
-    # git clone --quiet https://github.com/PoomSmart/YTVideoOverlay.git
-    # git clone --quiet https://github.com/Tonwalter888/YouMute.git
-    # git checkout 1585a3691b2ef0b59d42c40c31639fd8b79e2cd4
-    # wget "https://archive.org/download/com.google.ios.youtube-21.21.03-Decrypted/com.google.ios.youtube-21.21.03-Decrypted.ipa" --no-verbose --quiet -O youtube.ipa
-    # wget "https://decrypt.download/api/downloads/fe5e4b75-2754-4265-936f-f150a7bdbcc3" --no-verbose --quiet -O youtube.ipa
-    # wget "https://files.catbox.moe/d7q8rb.ipa" --no-verbose --quiet -O youtube.ipa
-    # https://files.catbox.moe/lyn4gg.ipa 21.19
-    # https://archive.org/download/com.google.ios.youtube_21.22.04_und3fined/com.google.ios.youtube_21.22.04_und3fined.ipa
-
     steps:
-      - name: Clone
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Fetch fleXD engine
         run: |
-          git clone --quiet --depth=1 --recurse https://github.com/PoomSmart/FLEXing.git
-          git clone https://github.com/Tonwalter888/FLEXHelperForYTMusic
+          if [ ! -d libflexd/fleXD/Classes ]; then
+            git clone --depth 1 https://github.com/TimOliver/fleXD libflexd/fleXD
+          fi
 
-      - name: 1
-        run: wget "https://archive.org/download/com.google.ios.youtubemusic_9.23_und3fined/com.google.ios.youtubemusic_9.23_und3fined.ipa" --no-verbose --quiet -O youtube.ipa
-
-      - name: Install Dependencies
-        run: brew install make ldid
-
-      - name: Set PATH environments variable
+      - name: Setup theos
         run: |
-          echo "$(brew --prefix make)/libexec/gnubin" >> $GITHUB_PATH
-          echo "THEOS=${{ github.workspace }}/theos" >> $GITHUB_ENV 
+          git clone --depth 1 --recursive --shallow-submodules https://github.com/theos/theos.git "$THEOS"
+          brew install ldid
 
-      # Original from YTweaks
-      - name: Get tweaks commit
-        run: |
-          get_commit_hash() {
-            local repo_url=$1
-            git ls-remote "$repo_url" HEAD | awk '{print substr($1,1,7)}'
-          }
-          echo "THEOS_COMMIT=$(get_commit_hash "https://github.com/theos/theos")" >> $GITHUB_ENV
-
-      - name: Cache Theos
-        id: cache-theos
+      - name: Cache iOS SDK
+        id: cache-sdk
         uses: actions/cache@v6
         with:
-          path: theos
-          key: 18.6-SDK-${{ env.THEOS_COMMIT }}
+          path: ${{ env.THEOS }}/sdks
+          key: ios-sdk-${{ env.SDK_VERSION }}
 
-      - name: Setup Theos
-        if: ${{ steps.cache-theos.outputs.cache-hit != 'true' }}
+      # SDKs are committed as directories (no release assets), so pull just the
+      # one SDK with a blobless sparse checkout instead of the whole repo.
+      - name: Fetch iOS SDK (xybp888/iOS-SDKs)
+        if: steps.cache-sdk.outputs.cache-hit != 'true'
         run: |
-            git clone --quiet --depth=1 --recurse-submodules https://github.com/theos/theos.git
-            git clone --quiet --depth=1 -n --filter=tree:0 https://github.com/Tonwalter888/iOS-SDKs.git
-            cd iOS-SDKs
-            git sparse-checkout set --no-cone iPhoneOS18.6.sdk
-            git checkout --quiet
-            mv *.sdk "$THEOS/sdks"
-            cd ${{ github.workspace }}/theos/vendor/logos
-            git checkout a62370066a97e36d59b200a9fa10c5091f5e8972
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/xybp888/iOS-SDKs "$HOME/iOS-SDKs"
+          git -C "$HOME/iOS-SDKs" sparse-checkout set "iPhoneOS${SDK_VERSION}.sdk"
+          mkdir -p "$THEOS/sdks"
+          mv "$HOME/iOS-SDKs/iPhoneOS${SDK_VERSION}.sdk" "$THEOS/sdks/"
 
-      - name: Install cyan
-        run: pipx install --force https://github.com/asdfzxcvbn/pyzule-rw/archive/main.zip
-
-      - name: Fix Theos od broken pipe issue
-        run: sed -i '' 's/od -c "$i" | head/od -c "$i" 2>\/dev\/null | head/g' $THEOS/bin/convert_xml_plist.sh || true
-
-      - name: Build things
+      - name: Build package
         run: |
-          cd FLEXing
-          make clean package DEBUG=0 FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless ARCHS=arm64
-          mv packages/*.deb ${{ github.workspace }}/flex.deb
-          cd ..
-          cd FLEXHelperForYTMusic
-          make clean package DEBUG=0 FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
-          mv packages/*.deb ${{ github.workspace }}/youmod.deb
+          make clean || true
+          make package FINALPACKAGE=1
 
-      - name: Inject Tweaks Into IPA
-        run: |
-          tweaks=""
-          
-          for f in *.deb; do
-            tweaks="$tweaks $f"
-          done
-          
-          cyan -i youtube.ipa -o WaterTest_WTH.ipa -uwef $tweaks -n "WaterTest_WTH" -b com.google.ios.youtubemusic
-          
-      - name: Create a Draft Release
-        uses: softprops/action-gh-release@v3
+      - name: Upload .deb
+        uses: actions/upload-artifact@v7
         with:
-          tag_name: watertest-ipa${{ github.run_number }}
-          name: WaterTest_WTH (${{ github.run_number }}) 
-          files: WaterTest_WTH.ipa
-          draft: true
+          name: FLEXingD-deb
+          path: packages/*.deb
+
+      - name: Attach .deb to release (tags only)
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$GITHUB_REF_NAME" packages/*.deb --clobber \
+            || gh release create "$GITHUB_REF_NAME" packages/*.deb --title "$GITHUB_REF_NAME"
