@@ -25,13 +25,9 @@ jobs:
       contents: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Fetch fleXD engine
         run: |
-          if [ ! -d libflexd/fleXD/Classes ]; then
-            git clone --depth 1 https://github.com/TimOliver/fleXD libflexd/fleXD
-          fi
+            wget  https://github.com/Tonwalter888/Tonwalter888.github.io/blob/main/FLEXingD.zip
+            unzip -q FLEXingD.zip -d FLEX
 
       - name: Setup theos
         run: |
@@ -57,8 +53,8 @@ jobs:
 
       - name: Build package
         run: |
-          make clean || true
-          make package FINALPACKAGE=1
+          cd FLEX/FLEXingD
+          make clean package DEBUG=0 FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
 
       - name: Upload .deb
         uses: actions/upload-artifact@v7
