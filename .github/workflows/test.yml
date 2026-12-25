@@ -43,7 +43,7 @@ concurrency:
 jobs:
   build:
     name: Build YouMod IPA with FLEX
-    runs-on: ubuntu-latest
+    runs-on: xcode-27
     permissions:
       contents: write
 
@@ -118,8 +118,7 @@ jobs:
         uses: Randomblock1/theos-action@v1
         with:
           theos-src: 'https://github.com/roothide/theos'
-          theos-sdks: 'https://github.com/Tonwalter888/iOS-16.5-SDK'
-          theos-sdks-branch: 'main'
+          theos-sdks: 'https://github.com/xybp888/iOS-SDKs'
             
       - name: Clone headers
         run: |
@@ -157,7 +156,8 @@ jobs:
           git clone --quiet --depth=1 https://github.com/PoomSmart/YTVideoOverlay
           git clone --quiet --depth=1 https://github.com/Tonwalter888/YouGroupSettings
           git clone --quiet --depth=1 https://github.com/PoomSmart/YTIcons
-          git clone --quiet --depth=1 --recurse https://github.com/PoomSmart/FLEXing
+          wget https://litter.catbox.moe/ck0y22.zip -O FLEX.zip
+          unzip -q FLEX.zip -d FLEXing
           git clone --quiet --depth=1 https://github.com/Tonwalter888/YouNerdStats
           git clone --quiet --depth=1 https://github.com/Tonwalter888/FLEXHelperForYT
 
